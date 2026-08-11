@@ -1,0 +1,23 @@
+diff --git a/src/video_core/renderer_vulkan/vk_instance.cpp b/src/video_core/renderer_vulkan/vk_instance.cpp
+index 077541cdb..6dd8dea68 100644
+--- a/src/video_core/renderer_vulkan/vk_instance.cpp
++++ b/src/video_core/renderer_vulkan/vk_instance.cpp
+@@ -404,11 +404,13 @@ bool Instance::CreateDevice() {
+         vk::PhysicalDeviceFragmentShaderInterlockFeaturesEXT,
+         vk::PhysicalDevicePipelineCreationCacheControlFeaturesEXT,
+         vk::PhysicalDeviceFragmentShaderBarycentricFeaturesKHR>();
+-    const vk::StructureChain properties_chain =
+-        physical_device
+-            .getProperties2<vk::PhysicalDeviceProperties2, vk::PhysicalDeviceDriverProperties,
+-                            vk::PhysicalDevicePortabilitySubsetPropertiesKHR,
+-                            vk::PhysicalDeviceExternalMemoryHostPropertiesEXT>();
++    #ifdef VK_KHR_portability_subset
++        const vk::StructureChain properties_chain =
++            physical_device
++                .getProperties2<vk::PhysicalDeviceProperties2, vk::PhysicalDeviceDriverProperties,
++                                vk::PhysicalDevicePortabilitySubsetPropertiesKHR,
++                                vk::PhysicalDeviceExternalMemoryHostPropertiesEXT>();
++    #endif
+     const vk::PhysicalDeviceDriverProperties driver =
+         properties_chain.get<vk::PhysicalDeviceDriverProperties>();
+ 
