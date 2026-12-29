@@ -1,0 +1,155 @@
+diff --git a/atspi/eta-tif b/atspi/eta-tif
+index d4abec2..7638a20 100755
+--- a/atspi/eta-tif
++++ b/atspi/eta-tif
+@@ -18,15 +18,15 @@ from gi.repository import GLib, Gtk, XApp
+ import locale
+ from locale import gettext as _
+ 
+-locale.bindtextdomain('eta-keyboard', '/usr/share/locale')
++locale.bindtextdomain('eta-keyboard', '@TERMUX_PREFIX@/share/locale')
+ locale.textdomain('eta-keyboard')
+ 
+ DBusGMainLoop(set_as_default=True)
+ session_bus = dbus.SessionBus()
+ 
+ # Status icon paths
+-ICON_AUTO_ON = '/usr/share/eta/eta-keyboard/auto-on-status.svg'
+-ICON_AUTO_OFF = '/usr/share/eta/eta-keyboard/auto-off-status.svg'
++ICON_AUTO_ON = '@TERMUX_PREFIX@/share/eta/eta-keyboard/auto-on-status.svg'
++ICON_AUTO_OFF = '@TERMUX_PREFIX@/share/eta/eta-keyboard/auto-off-status.svg'
+ 
+ 
+ def get_dbus_interface(name, path, interface):
+diff --git a/eta-keyboard.desktop b/eta-keyboard.desktop
+index cf83bb5..51aa9e6 100644
+--- a/eta-keyboard.desktop
++++ b/eta-keyboard.desktop
+@@ -8,7 +8,7 @@ Comment=ETAP special screen virtual keyboard
+ Comment[pt]=Teclado virtual de ecrã especial ETAP
+ Comment[tr]=ETAP a özel ekran sanal klavyesi
+ Terminal=false
+-Exec=/usr/bin/eta-keyboard show
++Exec=@TERMUX_PREFIX@/bin/eta-keyboard show
+ Icon=eta-keyboard
+ Categories=Qt;Utility;
+ GenericName=Virtual Keyboard
+diff --git a/eta-keyboard.pro b/eta-keyboard.pro
+index caba33d..2eb5c3f 100644
+--- a/eta-keyboard.pro
++++ b/eta-keyboard.pro
+@@ -28,31 +28,31 @@ LIBS += -lxcb -lxkbcommon -lxkbcommon-x11 -lX11 -lXtst -lxcb-xkb
+ 
+ CONFIG+=declarative_debug qml_debug
+ 
+-target.path = /usr/bin/
++target.path = @TERMUX_PREFIX@/bin/
+ 
+ desktop_file.files = eta-keyboard.desktop
+-desktop_file.path = /usr/share/applications/
++desktop_file.path = @TERMUX_PREFIX@/share/applications/
+ 
+ autostart_file.files = eta-keyboard-autostart.desktop
+-autostart_file.path = /etc/xdg/autostart/
++autostart_file.path = @TERMUX_PREFIX@/etc/xdg/autostart/
+ 
+ icon.files = eta-keyboard.svg
+-icon.path = /usr/share/icons/hicolor/scalable/apps/
++icon.path = @TERMUX_PREFIX@/share/icons/hicolor/scalable/apps/
+ 
+ icon_project.files = keyboard.svg
+-icon_project.path = /usr/share/eta/eta-keyboard/
++icon_project.path = @TERMUX_PREFIX@/share/eta/eta-keyboard/
+ 
+ status_icons.files = ui/Images/auto-on-status.svg ui/Images/auto-off-status.svg
+-status_icons.path = /usr/share/eta/eta-keyboard/
++status_icons.path = @TERMUX_PREFIX@/share/eta/eta-keyboard/
+ 
+ atspi_env.files = atspi/99eta-a11y
+-atspi_env.path = /etc/X11/Xsession.d
++atspi_env.path = @TERMUX_PREFIX@/etc/X11/Xsession.d
+ tif.files = atspi/eta-tif
+-tif.path = /usr/bin
++tif.path = @TERMUX_PREFIX@/bin
+ tif_desktop.files = atspi/eta-tif-autostart.desktop
+-tif_desktop.path = /etc/xdg/autostart
++tif_desktop.path = @TERMUX_PREFIX@/etc/xdg/autostart
+ 
+ translations.files = locale/*
+-translations.path = /usr/share/locale/
++translations.path = @TERMUX_PREFIX@/share/locale/
+ 
+-INSTALLS += target desktop_file autostart_file icon icon_project status_icons atspi_env tif tif_desktop translations
+\ No newline at end of file
++INSTALLS += target desktop_file autostart_file icon icon_project status_icons atspi_env tif tif_desktop translations
+diff --git a/src/main.cpp b/src/main.cpp
+index a2a9ebd..271c81a 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -62,7 +62,7 @@ int main(int argc, char *argv[])
+     QString username = qgetenv("USER");
+     if (username.isEmpty())
+ 	    username = qgetenv("USERNAME");
+-    QString tmpPath= "/tmp/";
++    QString tmpPath= "@TERMUX_PREFIX@/tmp/";
+     QString pidPath = tmpPath.append(username);
+ 
+ 
+@@ -136,7 +136,7 @@ static void handle_signal(int sig)
+     QString username = qgetenv("USER");
+     if (username.isEmpty())
+         username = qgetenv("USERNAME");
+-    QString tmpPath= "/tmp/";
++    QString tmpPath= "@TERMUX_PREFIX@/tmp/";
+     QString pidPath = tmpPath.append(username);
+     QString name = pidPath.append("/").append(pidName);
+     QByteArray ba = name.toLatin1();
+diff --git a/ui/main.qml b/ui/main.qml
+index cb93661..e19c51b 100644
+--- a/ui/main.qml
++++ b/ui/main.qml
+@@ -142,25 +142,31 @@ ApplicationWindow {
+         layoutChange = !layoutChange
+     }
+ 
+-    function constrainPosition(x, y){
+-        var availableGeometry = screen.availableGeometry;
+-        var screenGeometry = screen.geometry;
+-        var topPanelHeight = availableGeometry.y - screenGeometry.y;
+-        var bottomPanelHeight = (screenGeometry.y + screenGeometry.height) - (availableGeometry.y + availableGeometry.height);
++        function constrainPosition(x, y){
++        var screenRect = main.screenGeometry;
++        if (!screenRect || screenRect.width <= 0 || screenRect.height <= 0) {
++            screenRect = Qt.rect(0, 0, Screen.width, Screen.height);
++        }
++
++        // Note: QtQuick.Window's Screen attached property does not expose
++        // desktopAvailableGeometry in QtQuick 2.3; default to 0 unless
++        // provided by your C++ helper.
++        var topPanelHeight = 0;
++        var bottomPanelHeight = 0;
+         var safetyMargin = 5;
+ 
+         // Horizontal constraints
+-        if (x < screenGeometry.x) {
+-            x = screenGeometry.x;
+-        } else if (x + width > screenGeometry.x + screenGeometry.width) {
+-            x = screenGeometry.x + screenGeometry.width - width;
++        if (x < screenRect.x) {
++            x = screenRect.x;
++        } else if (x + main.width > screenRect.x + screenRect.width) {
++            x = screenRect.x + screenRect.width - main.width;
+         }
+ 
+         // Vertical constraints
+-        if (y < screenGeometry.y + topPanelHeight + safetyMargin) {
+-            y = screenGeometry.y + topPanelHeight + safetyMargin;
+-        } else if (y + height > screenGeometry.y + screenGeometry.height - bottomPanelHeight - safetyMargin) {
+-            y = screenGeometry.y + screenGeometry.height - bottomPanelHeight - height - safetyMargin;
++        if (y < screenRect.y + topPanelHeight + safetyMargin) {
++            y = screenRect.y + topPanelHeight + safetyMargin;
++        } else if (y + main.height > screenRect.y + screenRect.height - bottomPanelHeight - main.height - safetyMargin) {
++            y = screenRect.y + screenRect.height - bottomPanelHeight - main.height - safetyMargin;
+         }
+ 
+         return Qt.point(x, y);
